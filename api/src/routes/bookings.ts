@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { withTransaction } from "../db.js";
-import { validateBooking } from "../validation.js";
+import { pool, withTransaction } from "../db.js";
+import { validateBooking, validateListQuery } from "../validation.js";
 
 export const bookingsRouter = Router();
 
@@ -48,4 +48,62 @@ bookingsRouter.post("/", async (req, res) => {
   });
 
   res.status(201).json({ data: booking });
+});
+
+// GET /bookings?status=&priority=&page=&limit=
+bookingsRouter.get("/", async (req, res) => {
+  const checked = validateListQuery(req.query);
+  if ("errors" in checked) {
+    res.status(422).json({
+      error: { code: "validation_error", message: "Invalid query", details: checked.errors },
+    });
+    return;
+  }
+  const { status, priority, page, limit } = checked.data;
+
+  // When a filter is null, its condition is always true
+  const where = `
+    WHERE ($1::text IS NULL OR status = $1)
+      AND ($2::text IS NULL OR priority = $2)`;
+
+  const count = await pool.query(`SELECT count(*)::int AS total FROM bookings ${where}`, [
+    status,
+    priority,
+  ]);
+  // Order: open bookings first, then critical > urgent > normal, then longest waiting
+  const rows = await pool.query(
+    `SELECT ${BOOKING_COLUMNS} FROM bookings ${where}
+     ORDER BY
+       status IN ('completed', 'cancelled'),
+       CASE priority WHEN 'critical' THEN 1 WHEN 'urgent' THEN 2 ELSE 3 END,
+       created_at, id
+     LIMIT $3 OFFSET $4`,
+    [status, priority, limit, (page - 1) * limit],
+  );
+
+  res.json({ data: rows.rows, meta: { page, limit, total: count.rows[0].total } });
+});
+
+// GET /bookings/:id
+bookingsRouter.get("/:id", async (req, res) => {
+  const notFound = { error: { code: "not_found", message: "Booking not found" } };
+  const id = Number(req.params.id);
+  // Text or a huge number can never be an id, so do not send it to the database
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
+    res.status(404).json(notFound);
+    return;
+  }
+
+  const booking = await pool.query(`SELECT ${BOOKING_COLUMNS} FROM bookings WHERE id = $1`, [id]);
+  if (booking.rows.length === 0) {
+    res.status(404).json(notFound);
+    return;
+  }
+
+  const history = await pool.query(
+    `SELECT status, changed_at AS "changedAt" FROM booking_status_history
+     WHERE booking_id = $1 ORDER BY id`,
+    [id],
+  );
+  res.json({ data: { ...booking.rows[0], history: history.rows } });
 });

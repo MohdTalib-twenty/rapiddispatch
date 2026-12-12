@@ -1,4 +1,7 @@
 const PRIORITIES = ["critical", "urgent", "normal"];
+const STATUSES = [
+  "requested", "assigned", "en_route", "at_pickup", "to_hospital", "completed", "cancelled",
+];
 
 export type NewBooking = {
   patientName: string;
@@ -49,4 +52,46 @@ export function validateBooking(body: unknown): { data: NewBooking } | { errors:
   }
   // Every field passed its check above, so these types are safe
   return { data: input as NewBooking };
+}
+
+export type ListQuery = {
+  status: string | null; // null means "do not filter"
+  priority: string | null;
+  page: number;
+  limit: number;
+};
+
+// Checks the query string of GET /bookings, e.g. ?status=requested&page=2
+export function validateListQuery(
+  query: Record<string, unknown>,
+): { data: ListQuery } | { errors: FieldError[] } {
+  const { status, priority } = query;
+  const page = Number(query.page ?? 1);
+  const limit = Number(query.limit ?? 20);
+  const errors: FieldError[] = [];
+
+  if (status !== undefined && !(isText(status) && STATUSES.includes(status))) {
+    errors.push({ field: "status", message: `Status must be one of: ${STATUSES.join(", ")}` });
+  }
+  if (priority !== undefined && !(isText(priority) && PRIORITIES.includes(priority))) {
+    errors.push({ field: "priority", message: "Priority must be critical, urgent or normal" });
+  }
+  if (!Number.isInteger(page) || page < 1 || page > 100000) {
+    errors.push({ field: "page", message: "Page must be a whole number, 1 or more" });
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    errors.push({ field: "limit", message: "Limit must be a whole number from 1 to 100" });
+  }
+
+  if (errors.length > 0) {
+    return { errors };
+  }
+  return {
+    data: {
+      status: (status as string | undefined) ?? null,
+      priority: (priority as string | undefined) ?? null,
+      page,
+      limit,
+    },
+  };
 }
