@@ -78,6 +78,7 @@ Migrations, authentication, dead-letter queue and idempotent consumer, live ambu
 ## How I used AI tools
 
 - I used Claude Code to go through the brief, discuss the architecture and clarify ALS vs BLS, the status flow and why a queue is used.
+- Claude Code skills loaded as guidance: `backend-patterns`, `api-design`, `fullstack-guardian`, `test-master`.
 - Claude Code wrote the code, tests, Docker setup and the first draft of this README.
 - We compared queue options (BullMQ, RabbitMQ, Redis, ElasticMQ) before choosing.
 - Where I changed its direction: I asked for plain validation instead of Zod, so that I can explain and change it myself.
