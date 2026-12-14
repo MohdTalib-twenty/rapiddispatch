@@ -1,7 +1,8 @@
+import { STATUSES } from "./status.js";
+
 const PRIORITIES = ["critical", "urgent", "normal"];
-const STATUSES = [
-  "requested", "assigned", "en_route", "at_pickup", "to_hospital", "completed", "cancelled",
-];
+
+export type Priority = "critical" | "urgent" | "normal";
 
 export type NewBooking = {
   patientName: string;
@@ -9,7 +10,7 @@ export type NewBooking = {
   pickupLatitude: number;
   pickupLongitude: number;
   destinationHospital: string;
-  priority: string;
+  priority: Priority;
 };
 
 export type FieldError = { field: string; message: string };
@@ -70,7 +71,7 @@ export function validateListQuery(
   const limit = Number(query.limit ?? 20);
   const errors: FieldError[] = [];
 
-  if (status !== undefined && !(isText(status) && STATUSES.includes(status))) {
+  if (status !== undefined && !(isText(status) && (STATUSES as readonly string[]).includes(status))) {
     errors.push({ field: "status", message: `Status must be one of: ${STATUSES.join(", ")}` });
   }
   if (priority !== undefined && !(isText(priority) && PRIORITIES.includes(priority))) {
